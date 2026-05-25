@@ -1,0 +1,862 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>跳房子游戏 - 测试套件</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Arial', sans-serif;
+            background: #f0f2f5;
+            padding: 20px;
+            line-height: 1.6;
+        }
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+        }
+        h1 {
+            color: #333;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+        .test-summary {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        .summary-stats {
+            display: flex;
+            gap: 30px;
+            justify-content: center;
+            margin-top: 10px;
+        }
+        .stat {
+            text-align: center;
+        }
+        .stat-value {
+            font-size: 2rem;
+            font-weight: bold;
+        }
+        .stat-label {
+            color: #666;
+            font-size: 0.9rem;
+        }
+        .passed .stat-value { color: #52c41a; }
+        .failed .stat-value { color: #ff4d4f; }
+        .total .stat-value { color: #1890ff; }
+        .test-suite {
+            background: white;
+            border-radius: 10px;
+            margin-bottom: 15px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+        .suite-header {
+            background: #1890ff;
+            color: white;
+            padding: 15px 20px;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .suite-header:hover {
+            background: #40a9ff;
+        }
+        .suite-title {
+            font-size: 1.1rem;
+            font-weight: bold;
+        }
+        .suite-stats {
+            font-size: 0.9rem;
+        }
+        .suite-content {
+            padding: 0;
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.3s ease;
+        }
+        .suite-content.expanded {
+            max-height: 2000px;
+            padding: 15px 20px;
+        }
+        .test-case {
+            padding: 12px 15px;
+            margin-bottom: 8px;
+            border-radius: 6px;
+            border-left: 4px solid;
+        }
+        .test-case.passed {
+            background: #f6ffed;
+            border-color: #52c41a;
+        }
+        .test-case.failed {
+            background: #fff2f0;
+            border-color: #ff4d4f;
+        }
+        .test-name {
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+        .test-message {
+            font-size: 0.9rem;
+            color: #666;
+        }
+        .test-error {
+            color: #ff4d4f;
+            font-size: 0.85rem;
+            margin-top: 5px;
+            padding: 8px;
+            background: #fff1f0;
+            border-radius: 4px;
+        }
+        .controls {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        button {
+            padding: 12px 30px;
+            font-size: 1rem;
+            background: #52c41a;
+            color: white;
+            border: none;
+            border-radius: 25px;
+            cursor: pointer;
+            margin: 0 10px;
+            transition: all 0.3s;
+        }
+        button:hover {
+            background: #73d13d;
+            transform: translateY(-2px);
+        }
+        button.secondary {
+            background: #1890ff;
+        }
+        button.secondary:hover {
+            background: #40a9ff;
+        }
+        .game-canvas-container {
+            display: none;
+        }
+        .progress-bar {
+            width: 100%;
+            height: 8px;
+            background: #e8e8e8;
+            border-radius: 4px;
+            overflow: hidden;
+            margin-top: 15px;
+        }
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #52c41a, #73d13d);
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🏠 跳房子游戏 - 测试套件</h1>
+        
+        <div class="controls">
+            <button onclick="runAllTests()">▶ 运行所有测试</button>
+            <button class="secondary" onclick="resetTests()">↺ 重置测试</button>
+        </div>
+        
+        <div class="test-summary">
+            <h2 style="text-align: center; margin-bottom: 10px;">测试结果摘要</h2>
+            <div class="summary-stats">
+                <div class="stat total">
+                    <div class="stat-value" id="totalTests">0</div>
+                    <div class="stat-label">总测试数</div>
+                </div>
+                <div class="stat passed">
+                    <div class="stat-value" id="passedTests">0</div>
+                    <div class="stat-label">通过</div>
+                </div>
+                <div class="stat failed">
+                    <div class="stat-value" id="failedTests">0</div>
+                    <div class="stat-label">失败</div>
+                </div>
+            </div>
+            <div class="progress-bar">
+                <div class="progress-fill" id="progressFill"></div>
+            </div>
+        </div>
+        
+        <div id="testSuites"></div>
+    </div>
+    
+    <div class="game-canvas-container">
+        <canvas id="gameCanvas"></canvas>
+    </div>
+    
+    <script src="game.js"></script>
+    <script>
+        const testResults = {
+            total: 0,
+            passed: 0,
+            failed: 0,
+            suites: []
+        };
+        
+        let assertionCount = 0;
+        
+        function assert(condition, message) {
+            assertionCount++;
+            if (!condition) {
+                throw new Error(message || 'Assertion failed');
+            }
+        }
+        
+        function assertEqual(actual, expected, message) {
+            assertionCount++;
+            if (actual !== expected) {
+                throw new Error(message || `Expected ${expected}, but got ${actual}`);
+            }
+        }
+        
+        function assertNotEqual(actual, expected, message) {
+            assertionCount++;
+            if (actual === expected) {
+                throw new Error(message || `Expected not ${expected}, but got ${actual}`);
+            }
+        }
+        
+        function assertTrue(value, message) {
+            assertionCount++;
+            if (value !== true) {
+                throw new Error(message || `Expected true, but got ${value}`);
+            }
+        }
+        
+        function assertFalse(value, message) {
+            assertionCount++;
+            if (value !== false) {
+                throw new Error(message || `Expected false, but got ${value}`);
+            }
+        }
+        
+        function createTestSuite(name) {
+            const suite = {
+                name: name,
+                tests: [],
+                passed: 0,
+                failed: 0
+            };
+            testResults.suites.push(suite);
+            return suite;
+        }
+        
+        function addTestCase(suite, name, testFn) {
+            suite.tests.push({ name, testFn });
+            testResults.total++;
+        }
+        
+        async function runTestCase(testCase) {
+            try {
+                assertionCount = 0;
+                await testCase.testFn();
+                testCase.passed = true;
+                testCase.message = `通过 (${assertionCount} 个断言)`;
+                return true;
+            } catch (error) {
+                testCase.passed = false;
+                testCase.message = error.message;
+                return false;
+            }
+        }
+        
+        async function runTestSuite(suite) {
+            suite.passed = 0;
+            suite.failed = 0;
+            for (const test of suite.tests) {
+                const passed = await runTestCase(test);
+                if (passed) {
+                    suite.passed++;
+                } else {
+                    suite.failed++;
+                }
+            }
+        }
+        
+        async function runAllTests() {
+            testResults.passed = 0;
+            testResults.failed = 0;
+            
+            resetGameState();
+            
+            const totalTests = testResults.suites.reduce((sum, s) => sum + s.tests.length, 0);
+            let completedTests = 0;
+            
+            for (const suite of testResults.suites) {
+                await runTestSuite(suite);
+                testResults.passed += suite.passed;
+                testResults.failed += suite.failed;
+                completedTests += suite.tests.length;
+                updateProgress(completedTests / totalTests * 100);
+            }
+            
+            renderTestResults();
+        }
+        
+        function updateProgress(percent) {
+            document.getElementById('progressFill').style.width = percent + '%';
+        }
+        
+        function resetTests() {
+            testResults.passed = 0;
+            testResults.failed = 0;
+            for (const suite of testResults.suites) {
+                suite.passed = 0;
+                suite.failed = 0;
+                for (const test of suite.tests) {
+                    test.passed = undefined;
+                    test.message = '';
+                }
+            }
+            updateProgress(0);
+            renderTestResults();
+            resetGameState();
+        }
+        
+        function resetGameState() {
+            gameState = GameState.IDLE;
+            score = 0;
+            currentTarget = 0;
+            currentJump = 1;
+            stonePosition = null;
+            playerPosition = { x: 0, y: 0 };
+            isReturning = false;
+            lastJumpTime = 0;
+            hasGyroscope = false;
+        }
+        
+        function renderTestResults() {
+            document.getElementById('totalTests').textContent = testResults.total;
+            document.getElementById('passedTests').textContent = testResults.passed;
+            document.getElementById('failedTests').textContent = testResults.failed;
+            
+            const container = document.getElementById('testSuites');
+            container.innerHTML = '';
+            
+            testResults.suites.forEach((suite, index) => {
+                const suiteEl = document.createElement('div');
+                suiteEl.className = 'test-suite';
+                
+                const header = document.createElement('div');
+                header.className = 'suite-header';
+                header.innerHTML = `
+                    <span class="suite-title">${suite.name}</span>
+                    <span class="suite-stats">
+                        <span style="color: #52c41a;">✓ ${suite.passed}</span> / 
+                        <span style="color: #ff4d4f;">✗ ${suite.failed}</span> / 
+                        ${suite.tests.length}
+                    </span>
+                `;
+                header.onclick = () => {
+                    const content = suiteEl.querySelector('.suite-content');
+                    content.classList.toggle('expanded');
+                };
+                
+                const content = document.createElement('div');
+                content.className = 'suite-content expanded';
+                
+                suite.tests.forEach(test => {
+                    const testEl = document.createElement('div');
+                    testEl.className = `test-case ${test.passed === true ? 'passed' : test.passed === false ? 'failed' : ''}`;
+                    
+                    let statusIcon = '';
+                    if (test.passed === true) statusIcon = '✓ ';
+                    else if (test.passed === false) statusIcon = '✗ ';
+                    
+                    testEl.innerHTML = `
+                        <div class="test-name">${statusIcon}${test.name}</div>
+                        ${test.message ? `<div class="test-message">${test.message}</div>` : ''}
+                        ${test.passed === false ? `<div class="test-error">错误: ${test.message}</div>` : ''}
+                    `;
+                    content.appendChild(testEl);
+                });
+                
+                suiteEl.appendChild(header);
+                suiteEl.appendChild(content);
+                container.appendChild(suiteEl);
+            });
+        }
+        
+        const boundarySuite = createTestSuite('🧱 边界容差测试 - 落点判定');
+        
+        addTestCase(boundarySuite, 'isPointInGrid函数应正确定义', () => {
+            assertTrue(typeof isPointInGrid === 'function', 'isPointInGrid should be defined');
+        });
+        
+        addTestCase(boundarySuite, '格子中心点应正确判定为在格子内', () => {
+            const grid = { x: 100, y: 100, width: 60, height: 50 };
+            const result = isPointInGrid(130, 125, grid, true);
+            assertTrue(result, '中心点应在格子内');
+        });
+        
+        addTestCase(boundarySuite, '边界内2像素应正确判定为在格子内(使用偏移)', () => {
+            const grid = { x: 100, y: 100, width: 60, height: 50 };
+            assertTrue(isPointInGrid(102, 102, grid, true), '内边界点应在格子内');
+            assertTrue(isPointInGrid(158, 148, grid, true), '内边界点应在格子内');
+        });
+        
+        addTestCase(boundarySuite, '边界上应正确判定为压线(使用偏移)', () => {
+            const grid = { x: 100, y: 100, width: 60, height: 50 };
+            assertFalse(isPointInGrid(100, 100, grid, true), '边界上使用偏移时应不在格子内');
+            assertFalse(isPointInGrid(160, 150, grid, true), '边界上使用偏移时应不在格子内');
+        });
+        
+        addTestCase(boundarySuite, '边界上不使用偏移时应判定为在格子内', () => {
+            const grid = { x: 100, y: 100, width: 60, height: 50 };
+            assertTrue(isPointInGrid(100, 100, grid, false), '边界上不使用偏移时应在格子内');
+            assertTrue(isPointInGrid(160, 150, grid, false), '边界上不使用偏移时应在格子内');
+        });
+        
+        addTestCase(boundarySuite, '边界外应正确判定为不在格子内', () => {
+            const grid = { x: 100, y: 100, width: 60, height: 50 };
+            assertFalse(isPointInGrid(99, 100, grid, false), '左边界外应不在格子内');
+            assertFalse(isPointInGrid(161, 100, grid, false), '右边界外应不在格子内');
+            assertFalse(isPointInGrid(100, 99, grid, false), '上边界外应不在格子内');
+            assertFalse(isPointInGrid(100, 151, grid, false), '下边界外应不在格子内');
+        });
+        
+        addTestCase(boundarySuite, '应正确区分压线和出界', () => {
+            const grid = { x: 100, y: 100, width: 60, height: 50 };
+            const onLine = isPointInGrid(100, 100, grid, false);
+            const inside = isPointInGrid(102, 102, grid, true);
+            const outside = isPointInGrid(99, 99, grid, false);
+            assertTrue(onLine && !isPointInGrid(100, 100, grid, true), '压线应能被区分');
+            assertTrue(inside, '内部点应正确');
+            assertFalse(outside, '外部点应正确');
+        });
+        
+        const sequenceSuite = createTestSuite('🔢 顺序逻辑测试 - 跳跃校验');
+        
+        addTestCase(sequenceSuite, '跳跃冷却时间变量应正确定义', () => {
+            assertTrue(typeof lastJumpTime === 'number', 'lastJumpTime should be a number');
+            assertTrue(typeof jumpCooldown === 'number', 'jumpCooldown should be a number');
+            assertEqual(jumpCooldown, 300, '默认冷却时间应为300ms');
+        });
+        
+        addTestCase(sequenceSuite, '初始currentJump应等于1', () => {
+            resetGameState();
+            assertEqual(currentJump, 1, '初始跳跃位置应为1');
+        });
+        
+        addTestCase(sequenceSuite, '跳跃应按数字顺序递增', () => {
+            resetGameState();
+            gameState = GameState.JUMPING;
+            currentTarget = 3;
+            playerPosition = { x: canvasWidth / 2, y: canvasHeight - 50 };
+            
+            const grids = getAllGrids();
+            const grid1 = grids.find(g => g.number === 1);
+            
+            assertEqual(currentJump, 1, '跳跃前currentJump应为1');
+            
+            const now = Date.now();
+            lastJumpTime = now - 1000;
+            jumpToGrid(grid1);
+            
+            assertEqual(currentJump, 2, '跳完1格后currentJump应为2');
+        });
+        
+        addTestCase(sequenceSuite, '冷却时间内跳跃应被阻止', () => {
+            resetGameState();
+            gameState = GameState.JUMPING;
+            currentTarget = 3;
+            playerPosition = { x: canvasWidth / 2, y: canvasHeight - 50 };
+            
+            const grids = getAllGrids();
+            const grid1 = grids.find(g => g.number === 1);
+            
+            lastJumpTime = Date.now();
+            const beforeJump = currentJump;
+            jumpToGrid(grid1);
+            
+            assertEqual(currentJump, beforeJump, '冷却期内currentJump不应变化');
+        });
+        
+        addTestCase(sequenceSuite, '冷却时间后应允许跳跃', async () => {
+            resetGameState();
+            gameState = GameState.JUMPING;
+            currentTarget = 3;
+            playerPosition = { x: canvasWidth / 2, y: canvasHeight - 50 };
+            
+            const grids = getAllGrids();
+            const grid1 = grids.find(g => g.number === 1);
+            
+            lastJumpTime = Date.now() - 500;
+            jumpToGrid(grid1);
+            
+            assertEqual(currentJump, 2, '冷却后应能正常跳跃');
+        });
+        
+        addTestCase(sequenceSuite, '跳错格子应扣分并阻止跳跃', () => {
+            resetGameState();
+            gameState = GameState.JUMPING;
+            currentTarget = 3;
+            playerPosition = { x: canvasWidth / 2, y: canvasHeight - 50 };
+            score = 10;
+            
+            const grids = getAllGrids();
+            const grid3 = grids.find(g => g.number === 3);
+            
+            lastJumpTime = 0;
+            jumpToGrid(grid3);
+            
+            assertEqual(score, 5, '跳错格子应扣5分');
+            assertEqual(currentJump, 1, '跳错格子后currentJump不应变化');
+        });
+        
+        addTestCase(sequenceSuite, '返回时应按数字顺序递减', () => {
+            resetGameState();
+            gameState = GameState.RETURNING;
+            isReturning = true;
+            currentTarget = 2;
+            currentJump = 2;
+            
+            const grids = getAllGrids();
+            const grid1 = grids.find(g => g.number === 1);
+            
+            const allGrids = getAllGrids();
+            const prevGrid = allGrids.find(g => g.number === currentJump);
+            playerPosition = { x: prevGrid.x + prevGrid.width / 2, y: prevGrid.y + prevGrid.height / 2 };
+            
+            lastJumpTime = 0;
+            jumpToGrid(grid1);
+            
+            assertTrue(isReturning, '应保持返回状态');
+        });
+        
+        const offsetSuite = createTestSuite('📍 点击偏移补偿测试');
+        
+        addTestCase(offsetSuite, 'getCanvasCoordinates函数应正确定义', () => {
+            assertTrue(typeof getCanvasCoordinates === 'function', 'getCanvasCoordinates should be defined');
+        });
+        
+        addTestCase(offsetSuite, '鼠标点击坐标应正确转换', () => {
+            const mockEvent = {
+                clientX: 50,
+                clientY: 50
+            };
+            
+            const originalGetBoundingClientRect = canvas.getBoundingClientRect;
+            canvas.getBoundingClientRect = () => ({
+                left: 10,
+                top: 10,
+                width: 400,
+                height: 600
+            });
+            
+            const originalWidth = canvas.width;
+            const originalHeight = canvas.height;
+            canvas.width = 400;
+            canvas.height = 600;
+            
+            const coords = getCanvasCoordinates(mockEvent);
+            
+            assertEqual(coords.x, 40, 'X坐标转换错误');
+            assertEqual(coords.y, 40, 'Y坐标转换错误');
+            
+            canvas.getBoundingClientRect = originalGetBoundingClientRect;
+            canvas.width = originalWidth;
+            canvas.height = originalHeight;
+        });
+        
+        addTestCase(offsetSuite, 'Canvas缩放时坐标应正确补偿', () => {
+            const mockEvent = {
+                clientX: 100,
+                clientY: 100
+            };
+            
+            const originalGetBoundingClientRect = canvas.getBoundingClientRect;
+            canvas.getBoundingClientRect = () => ({
+                left: 0,
+                top: 0,
+                width: 200,
+                height: 300
+            });
+            
+            canvas.width = 400;
+            canvas.height = 600;
+            
+            const coords = getCanvasCoordinates(mockEvent);
+            
+            assertEqual(coords.x, 200, '缩放后X坐标应乘以2');
+            assertEqual(coords.y, 200, '缩放后Y坐标应乘以2');
+            
+            canvas.getBoundingClientRect = originalGetBoundingClientRect;
+        });
+        
+        addTestCase(offsetSuite, '触摸事件坐标应正确获取', () => {
+            const mockTouchEvent = {
+                touches: [{
+                    clientX: 80,
+                    clientY: 80
+                }]
+            };
+            
+            const originalGetBoundingClientRect = canvas.getBoundingClientRect;
+            canvas.getBoundingClientRect = () => ({
+                left: 0,
+                top: 0,
+                width: 400,
+                height: 600
+            });
+            
+            canvas.width = 400;
+            canvas.height = 600;
+            
+            const coords = getCanvasCoordinates(mockTouchEvent);
+            
+            assertEqual(coords.x, 80, '触摸X坐标应正确');
+            assertEqual(coords.y, 80, '触摸Y坐标应正确');
+            
+            canvas.getBoundingClientRect = originalGetBoundingClientRect;
+        });
+        
+        addTestCase(offsetSuite, 'changedTouches应正确回退处理', () => {
+            const mockTouchEvent = {
+                changedTouches: [{
+                    clientX: 60,
+                    clientY: 60
+                }]
+            };
+            
+            const originalGetBoundingClientRect = canvas.getBoundingClientRect;
+            canvas.getBoundingClientRect = () => ({
+                left: 0,
+                top: 0,
+                width: 400,
+                height: 600
+            });
+            
+            canvas.width = 400;
+            canvas.height = 600;
+            
+            const coords = getCanvasCoordinates(mockTouchEvent);
+            
+            assertEqual(coords.x, 60, 'changedTouches X坐标应正确');
+            assertEqual(coords.y, 60, 'changedTouches Y坐标应正确');
+            
+            canvas.getBoundingClientRect = originalGetBoundingClientRect;
+        });
+        
+        addTestCase(offsetSuite, 'handleInteraction应正确绑定事件', () => {
+            assertTrue(typeof handleInteraction === 'function', 'handleInteraction should be defined');
+        });
+        
+        const sensorSuite = createTestSuite('📱 传感器降级测试');
+        
+        addTestCase(sensorSuite, 'hasGyroscope状态变量应正确定义', () => {
+            assertTrue(typeof hasGyroscope === 'boolean', 'hasGyroscope should be boolean');
+        });
+        
+        addTestCase(sensorSuite, 'checkGyroscopeSupport函数应正确定义', () => {
+            assertTrue(typeof checkGyroscopeSupport === 'function', 'checkGyroscopeSupport should be defined');
+        });
+        
+        addTestCase(sensorSuite, 'handleShake函数应正确定义', () => {
+            assertTrue(typeof handleShake === 'function', 'handleShake should be defined');
+        });
+        
+        addTestCase(sensorSuite, '无陀螺仪时点击投掷应正常工作', () => {
+            resetGameState();
+            hasGyroscope = false;
+            gameState = GameState.THROWING;
+            
+            const initialScore = score;
+            const grids = getAllGrids();
+            const grid = grids[0];
+            
+            throwStone(grid.x + grid.width / 2, grid.y + grid.height / 2);
+            
+            assertTrue(stonePosition !== null, '无陀螺仪时点击投掷应正常工作');
+            assertTrue(currentTarget > 0, '应正确设置目标格子');
+        });
+        
+        addTestCase(sensorSuite, '有陀螺仪触发时应正确设置标志', () => {
+            hasGyroscope = false;
+            
+            const mockEvent = {
+                accelerationIncludingGravity: {
+                    x: 0,
+                    y: 0,
+                    z: 9.8
+                }
+            };
+            
+            handleShake(mockEvent);
+            
+            assertTrue(hasGyroscope, '触发handleShake后应设置有陀螺仪标志');
+        });
+        
+        addTestCase(sensorSuite, '加速度未达到阈值时不应触发投掷', () => {
+            resetGameState();
+            gameState = GameState.THROWING;
+            hasGyroscope = true;
+            lastShakeTime = 0;
+            
+            const mockEvent = {
+                accelerationIncludingGravity: {
+                    x: 1,
+                    y: 1,
+                    z: 1
+                }
+            };
+            
+            handleShake(mockEvent);
+            
+            assertEqual(stonePosition, null, '加速度不足时不应投掷石子');
+        });
+        
+        addTestCase(sensorSuite, '摇晃冷却时间应正常工作', () => {
+            resetGameState();
+            gameState = GameState.THROWING;
+            hasGyroscope = true;
+            lastShakeTime = Date.now();
+            
+            const mockEvent = {
+                accelerationIncludingGravity: {
+                    x: 20,
+                    y: 20,
+                    z: 20
+                }
+            };
+            
+            handleShake(mockEvent);
+            
+            assertEqual(stonePosition, null, '冷却期内摇晃不应触发投掷');
+        });
+        
+        addTestCase(sensorSuite, '投掷状态外摇晃不应触发投掷', () => {
+            resetGameState();
+            gameState = GameState.IDLE;
+            hasGyroscope = true;
+            lastShakeTime = 0;
+            
+            const mockEvent = {
+                accelerationIncludingGravity: {
+                    x: 20,
+                    y: 20,
+                    z: 20
+                }
+            };
+            
+            handleShake(mockEvent);
+            
+            assertEqual(stonePosition, null, '非投掷状态摇晃不应触发投掷');
+        });
+        
+        const integrationSuite = createTestSuite('🔗 集成测试 - 完整游戏流程');
+        
+        addTestCase(integrationSuite, '完整投掷-跳跃-返回流程应正常工作', async () => {
+            resetGameState();
+            gameState = GameState.THROWING;
+            
+            const grids = getAllGrids();
+            const targetGrid = grids.find(g => g.number === 2);
+            
+            throwStone(targetGrid.x + targetGrid.width / 2, targetGrid.y + targetGrid.height / 2);
+            
+            assertEqual(currentTarget, 2, '投掷后应正确设置目标格子');
+            assertEqual(gameState, GameState.JUMPING, '投掷后应进入跳跃状态');
+            assertTrue(stonePosition !== null, '应记录石子位置');
+            
+            await new Promise(resolve => setTimeout(resolve, 100));
+            lastJumpTime = 0;
+            
+            const grid1 = grids.find(g => g.number === 1);
+            jumpToGrid(grid1);
+            
+            assertEqual(currentJump, 2, '跳完1格后应前进到2');
+            
+            lastJumpTime = 0;
+            jumpToGrid(targetGrid);
+            
+            assertTrue(isReturning, '到达目标后应进入返回状态');
+        });
+        
+        addTestCase(integrationSuite, '压线投掷应正确扣分并提示', () => {
+            resetGameState();
+            gameState = GameState.THROWING;
+            score = 10;
+            
+            const grids = getAllGrids();
+            const grid = grids[0];
+            
+            throwStone(grid.x, grid.y);
+            
+            assertEqual(score, 8, '压线应扣2分');
+            assertEqual(stonePosition, null, '压线不应记录石子位置');
+            assertEqual(gameState, GameState.THROWING, '压线后应保持投掷状态');
+        });
+        
+        addTestCase(integrationSuite, '出界投掷应正确扣分并提示', () => {
+            resetGameState();
+            gameState = GameState.THROWING;
+            score = 10;
+            
+            throwStone(-100, -100);
+            
+            assertEqual(score, 5, '出界应扣5分');
+            assertEqual(stonePosition, null, '出界不应记录石子位置');
+        });
+        
+        addTestCase(integrationSuite, '踩到石子应正确扣分', () => {
+            resetGameState();
+            gameState = GameState.THROWING;
+            score = 10;
+            
+            const grids = getAllGrids();
+            const targetGrid = grids.find(g => g.number === 2);
+            
+            stonePosition = {
+                x: targetGrid.x + targetGrid.width / 2,
+                y: targetGrid.y + targetGrid.height / 2
+            };
+            currentTarget = 2;
+            gameState = GameState.JUMPING;
+            currentJump = 2;
+            
+            const grid1 = grids.find(g => g.number === 1);
+            playerPosition = { x: grid1.x + grid1.width / 2, y: grid1.y + grid1.height / 2 };
+            
+            lastJumpTime = 0;
+            jumpToGrid(targetGrid);
+            
+            assertEqual(score, 7, '踩到石子应扣3分');
+        });
+        
+        addTestCase(integrationSuite, '跳太远应被阻止', () => {
+            resetGameState();
+            gameState = GameState.JUMPING;
+            currentTarget = 10;
+            currentJump = 1;
+            
+            const grids = getAllGrids();
+            const grid10 = grids.find(g => g.number === 10);
+            playerPosition = { x: canvasWidth / 2, y: canvasHeight - 50 };
+            
+            lastJumpTime = 0;
+            const beforeJump = currentJump;
+            jumpToGrid(grid10);
+            
+            assertEqual(currentJump, beforeJump, '跳太远应被阻止');
+        });
+        
+        renderTestResults();
+    </script>
+</body>
+</html>

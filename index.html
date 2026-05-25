@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>童年游戏合集 - 跳房子</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="game-container">
+        <header>
+            <div class="header-top">
+                <h1 id="gameTitle">🏠 跳房子</h1>
+                <button class="btn-menu" id="menuBtn">☰</button>
+            </div>
+            <div class="score-board">
+                <div class="score-item">
+                    <span>得分:</span>
+                    <span id="score">0</span>
+                </div>
+                <div class="score-item" id="playerInfo">
+                    <span id="currentPlayerName">玩家</span>
+                    <span id="currentPlayerScore"></span>
+                </div>
+                <div class="score-item">
+                    <span>最高分:</span>
+                    <span id="highScore">0</span>
+                </div>
+            </div>
+        </header>
+
+        <div class="mode-selector">
+            <button class="mode-btn active" data-mode="single">单人模式</button>
+            <button class="mode-btn" data-mode="multi">多人比赛</button>
+            <button class="mode-btn" data-mode="editor">场地编辑</button>
+        </div>
+
+        <div class="game-area" id="gameArea">
+            <canvas id="gameCanvas"></canvas>
+            <div id="message" class="message"></div>
+        </div>
+
+        <div class="editor-controls" id="editorControls">
+            <div class="editor-tools">
+                <button class="tool-btn active" data-tool="rect">矩形格子</button>
+                <button class="tool-btn" data-tool="number">设置数字</button>
+                <button class="tool-btn" data-tool="delete">删除</button>
+                <button class="tool-btn" data-tool="clear">清空</button>
+            </div>
+            <div class="editor-actions">
+                <button class="btn btn-primary" id="saveArenaBtn">保存场地</button>
+                <button class="btn btn-secondary" id="previewBtn">预览</button>
+            </div>
+            <div class="arena-list" id="arenaList"></div>
+        </div>
+
+        <div class="multiplayer-controls" id="multiplayerControls">
+            <div class="player-list" id="playerList"></div>
+            <div class="player-setup">
+                <input type="text" id="playerNameInput" placeholder="输入玩家名字" maxlength="8">
+                <button class="btn btn-primary" id="addPlayerBtn">添加玩家</button>
+            </div>
+            <div class="game-actions">
+                <button class="btn btn-primary" id="startRaceBtn">开始比赛</button>
+                <button class="btn btn-secondary" id="nextPlayerBtn">下一位</button>
+            </div>
+        </div>
+
+        <div class="controls" id="normalControls">
+            <button id="startBtn" class="btn btn-primary">开始游戏</button>
+            <button id="resetBtn" class="btn btn-secondary">重置</button>
+        </div>
+
+        <div class="instructions">
+            <h3>游戏说明</h3>
+            <ul id="gameInstructions">
+                <li>点击屏幕或摇晃手机投掷石子</li>
+                <li>按数字顺序点击格子跳过去</li>
+                <li>踩线或跳错格子会扣分</li>
+                <li>成功捡回石子得10分</li>
+            </ul>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="gameMenuModal">
+        <div class="modal">
+            <div class="modal-header">
+                <h2>🎮 童年游戏合集</h2>
+                <button class="modal-close" id="closeMenuBtn">×</button>
+            </div>
+            <div class="modal-body">
+                <div class="game-grid">
+                    <div class="game-card active" data-game="hopscotch">
+                        <div class="game-icon">🏠</div>
+                        <div class="game-name">跳房子</div>
+                        <div class="game-status">当前游戏</div>
+                    </div>
+                    <div class="game-card" data-game="marble">
+                        <div class="game-icon">🔵</div>
+                        <div class="game-name">打弹珠</div>
+                        <div class="game-status">即将推出</div>
+                    </div>
+                    <div class="game-card" data-game="rope">
+                        <div class="game-icon">🪢</div>
+                        <div class="game-name">跳皮筋</div>
+                        <div class="game-status">即将推出</div>
+                    </div>
+                    <div class="game-card" data-game="shuttlecock">
+                        <div class="game-icon">🪶</div>
+                        <div class="game-name">踢毽子</div>
+                        <div class="game-status">即将推出</div>
+                    </div>
+                    <div class="game-card" data-game="tug">
+                        <div class="game-icon">💪</div>
+                        <div class="game-name">拔河</div>
+                        <div class="game-status">即将推出</div>
+                    </div>
+                    <div class="game-card" data-game="hide">
+                        <div class="game-icon">🙈</div>
+                        <div class="game-name">捉迷藏</div>
+                        <div class="game-status">即将推出</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="arenaModal">
+        <div class="modal">
+            <div class="modal-header">
+                <h2>💾 保存场地</h2>
+                <button class="modal-close" id="closeArenaBtn">×</button>
+            </div>
+            <div class="modal-body">
+                <input type="text" id="arenaNameInput" placeholder="输入场地名称" maxlength="12">
+                <button class="btn btn-primary" id="confirmSaveBtn">确认保存</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="game.js"></script>
+</body>
+</html>
